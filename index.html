@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Picks Store</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#14231f;--muted:#5c6b66;--brand:#0f5c4a;--buy:#ffc53d;--line:#dde4e1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{background:var(--brand);color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:22px}
+#q{flex:1;max-width:460px;min-width:200px;padding:10px 12px;border:0;border-radius:6px;font:inherit}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{white-space:nowrap;border:1px solid var(--line);background:none;color:inherit;border-radius:20px;padding:7px 14px;font:inherit;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--ink);color:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:16px;max-width:1200px;margin:auto}
+article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.img{aspect-ratio:1;display:grid;place-items:center;background:#fff;color:var(--muted);font-size:48px;overflow:hidden}
+.img img{width:100%;height:100%;object-fit:contain}
+h2{margin:0;font-size:14px;font-weight:600}
+small{color:var(--muted)}
+a{margin-top:auto;background:var(--buy);color:#14231f;text-align:center;padding:9px;border-radius:6px;text-decoration:none;font-weight:600}
+footer,#msg{padding:16px;text-align:center;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>My Picks Store</h1><input id="q" type="search" placeholder="Search products" aria-label="Search products"></header>
+<nav id="cats"></nav>
+<p id="msg">Loading products…</p>
+<main id="grid"></main>
+<footer>As an Amazon Associate I earn from qualifying purchases. Some links here are affiliate links: I may earn a commission at no extra cost to you.</footer>
+<script>
+// Paste your published Google Sheet CSV link between the quotes
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS16ruAuIEu-liqyngUxcEMhlJUUTxez8mrslLlLJCxhQLzaZGtB9oZF_CwoaFE4CnVPTZsXcnBZxEa/pubhtml";
+
+const demo = [
+ {name:"Sample: Wireless earbuds",category:"Electronics",price:"",image:"",link:"https://www.amazon.in"},
+ {name:"Sample: Study lamp",category:"Home",price:"",image:"",link:"https://www.amazon.in"},
+ {name:"Sample: Backpack",category:"Fashion",price:"",image:"",link:"https://www.flipkart.com"}
+];
+let items = [], cat = "All";
+const $ = id => document.getElementById(id);
+
+function parseCSV(t){
+  const rows=[[]]; let v="", quoted=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(quoted){ if(c=='"'){ if(t[i+1]=='"'){v+='"';i++} else quoted=false } else v+=c }
+    else if(c=='"') quoted=true;
+    else if(c==','){ rows.at(-1).push(v); v="" }
+    else if(c=='\n'){ rows.at(-1).push(v); v=""; rows.push([]) }
+    else if(c!='\r') v+=c;
+  }
+  rows.at(-1).push(v);
+  const head=rows.shift().map(h=>h.trim().toLowerCase());
+  return rows.map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||"").trim()])))
+             .filter(p=>p.name && /^https?:\/\//.test(p.link));
+}
+
+function el(tag,text){ const e=document.createElement(tag); if(text) e.textContent=text; return e }
+
+function show(){
+  const q=$("q").value.toLowerCase();
+  const list=items.filter(p=>(cat=="All"||p.category==cat)&&p.name.toLowerCase().includes(q));
+  $("grid").replaceChildren(...list.map(p=>{
+    const card=el("article"), box=el("div"), a=el("a","View deal");
+    box.className="img";
+    if(p.image){ const im=el("img"); im.src=p.image; im.alt=p.name; im.loading="lazy"; box.append(im) }
+    else box.textContent="🛍️";
+    a.href=p.link; a.target="_blank"; a.rel="sponsored nofollow noopener";
+    card.append(box, el("h2",p.name), el("small",p.price||p.category), a);
+    return card;
+  }));
+  $("msg").textContent=list.length?"":"No products found. Try another word or category.";
+}
+
+function cats(){
+  const names=["All",...new Set(items.map(p=>p.category).filter(Boolean))];
+  $("cats").replaceChildren(...names.map(n=>{
+    const b=el("button",n); b.setAttribute("aria-pressed",n==cat);
+    b.onclick=()=>{cat=n;cats();show()};
+    return b;
+  }));
+}
+
+async function load(){
+  try{
+    if(SHEET_URL){
+      const r=await fetch(SHEET_URL);
+      if(!r.ok) throw new Error();
+      items=parseCSV(await r.text()).reverse();
+    } else items=demo;
+    cats(); show();
+  }catch(e){ $("msg").textContent="Products could not load. Check the sheet link and refresh." }
+}
+$("q").oninput=show;
+load();
+</script>
+</body>
+</html>
