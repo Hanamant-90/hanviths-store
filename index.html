@@ -22,6 +22,15 @@ h2{margin:0;font-size:14px;font-weight:600}
 small{color:var(--muted)}
 a{margin-top:auto;background:var(--buy);color:#14231f;text-align:center;padding:9px;border-radius:6px;text-decoration:none;font-weight:600}
 footer,#msg{padding:16px;text-align:center;color:var(--muted);font-size:13px}
+article{cursor:pointer}
+h2 a{all:unset;cursor:pointer}
+h2 a:focus-visible{outline:2px solid var(--brand)}
+#detail{max-width:900px;margin:16px auto;padding:16px;background:var(--card);display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+#detail .info{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+#detail h2{font-size:22px}
+#detail a.buy{margin:0;padding:12px 32px}
+#detail button{background:none;border:0;padding:0;color:var(--brand);font:inherit;cursor:pointer}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -29,7 +38,8 @@ footer,#msg{padding:16px;text-align:center;color:var(--muted);font-size:13px}
 <nav id="cats"></nav>
 <p id="msg">Loading products…</p>
 <main id="grid"></main>
-<footer>THANKS FOR VISITING! LOTS OF LOVE</footer>
+<section id="detail" hidden></section>
+<footer>THANKS FOR VISITING! LOTS OF LOVE ❤️</footer>
 <script>
 // Paste your published Google Sheet CSV link between the quotes
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS16ruAuIEu-liqyngUxcEMhlJUUTxez8mrslLlLJCxhQLzaZGtB9oZF_CwoaFE4CnVPTZsXcnBZxEa/pub?gid=880855835&single=true&output=csv";
@@ -64,15 +74,37 @@ function show(){
   const q=$("q").value.toLowerCase();
   const list=items.filter(p=>(cat=="All"||p.category==cat)&&p.name.toLowerCase().includes(q));
   $("grid").replaceChildren(...list.map(p=>{
-    const card=el("article"), box=el("div"), a=el("a","View deal");
+    const card=el("article"), box=el("div"), a=el("a",p.name), title=el("h2");
     box.className="img";
     if(p.image){ const im=el("img"); im.src=p.image; im.alt=p.name; im.loading="lazy"; box.append(im) }
     else box.textContent="🛍️";
-    a.href=p.link; a.target="_blank"; a.rel="sponsored nofollow noopener";
-    card.append(box, el("h2",p.name), el("small",p.price||p.category), a);
+    a.href="#"+encodeURIComponent(p.name); title.append(a);
+    card.onclick=()=>location.hash=encodeURIComponent(p.name);
+    card.append(box, title, el("small",p.price||p.category));
     return card;
   }));
   $("msg").textContent=list.length?"":"No products found. Try another word or category.";
+}
+
+function route(){
+  let name="";
+  try{ name=decodeURIComponent(location.hash.slice(1)) }catch(e){}
+  const p=items.find(x=>x.name==name);
+  for(const id of ["cats","grid","msg"]) $(id).hidden=!!p;
+  $("detail").hidden=!p;
+  if(!p) return;
+  const box=el("div"), info=el("div"), back=el("button","← All products"), buy=el("a","Buy now");
+  box.className="img"; info.className="info";
+  if(p.image){ const im=el("img"); im.src=p.image; im.alt=p.name; box.append(im) }
+  else box.textContent="🛍️";
+  back.onclick=()=>location.hash="";
+  buy.className="buy"; buy.href=p.link; buy.target="_blank"; buy.rel="sponsored nofollow noopener";
+  info.append(back, el("h2",p.name), el("small",p.category));
+  if(p.price) info.append(el("strong",p.price));
+  if(p.description) info.append(el("div",p.description));
+  info.append(buy);
+  $("detail").replaceChildren(box,info);
+  scrollTo(0,0);
 }
 
 function cats(){
@@ -91,10 +123,11 @@ async function load(){
       if(!r.ok) throw new Error();
       items=parseCSV(await r.text()).reverse();
     } else items=demo;
-    cats(); show();
+    cats(); show(); route();
   }catch(e){ $("msg").textContent="Products could not load. Check the sheet link and refresh." }
 }
-$("q").oninput=show;
+$("q").oninput=()=>{ location.hash=""; show() };
+onhashchange=route;
 load();
 </script>
 </body>
